@@ -4,6 +4,7 @@ from rest_framework.response import Response
 
 from accounts.serializers import (
     LoginSerializer,
+    LoginUserSerializer,
     RegisterSerializer,
     UserSummarySerializer,
 )
@@ -34,5 +35,5 @@ class LoginView(generics.GenericAPIView):
         user = serializer.validated_data['user']
         return Response({
             **create_auth_tokens(user),
-            'user': UserSummarySerializer(user).data,
+            'user': LoginUserSerializer(user).data,
         })

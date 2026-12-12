@@ -30,7 +30,7 @@ def test_register_creates_user_and_ignores_client_role():
     response = APIClient().post(
         '/api/auth/register/',
         {
-            'name': 'Morgan Tester',
+            'username': 'morgan',
             'email': 'morgan@example.com',
             'password': 'G7!v#qL9pR2x',
             'role': 'admin',
@@ -39,7 +39,12 @@ def test_register_creates_user_and_ignores_client_role():
     )
 
     assert response.status_code == 201
-    assert response.data['name'] == 'Morgan Tester'
+    assert response.data == {
+        'id': response.data['id'],
+        'username': 'morgan',
+        'email': 'morgan@example.com',
+        'role': 'user',
+    }
     assert response.data['role'] == 'user'
     assert get_user_model().objects.get(email='morgan@example.com').role == 'user'
 
@@ -55,7 +60,7 @@ def test_register_rejects_duplicate_email():
     response = APIClient().post(
         '/api/auth/register/',
         {
-            'name': 'Another User',
+            'username': 'another',
             'email': 'existing@example.com',
             'password': 'G7!v#qL9pR2x',
         },
@@ -70,7 +75,7 @@ def test_register_rejects_weak_password():
     response = APIClient().post(
         '/api/auth/register/',
         {
-            'name': 'Morgan Tester',
+            'username': 'morgan',
             'email': 'morgan@example.com',
             'password': 'password',
         },
@@ -99,11 +104,11 @@ def test_login_returns_jwt_tokens_and_user_details():
     assert response.status_code == 200
     assert response.data['access']
     assert response.data['refresh']
-    assert response.data['user']['id'] == user_model.objects.get(
-        email='morgan@example.com'
-    ).id
-    assert response.data['user']['name'] == 'Morgan Tester'
-    assert response.data['user']['role'] == 'user'
+    assert response.data['user'] == {
+        'id': user_model.objects.get(email='morgan@example.com').id,
+        'username': 'morgan',
+        'role': 'user',
+    }
 
 
 def test_login_rejects_wrong_password():
@@ -120,7 +125,7 @@ def test_login_rejects_wrong_password():
     )
 
     assert response.status_code == 401
-    assert response.data == {'error': 'Invalid email or password.'}
+    assert response.data == {'error': 'Invalid email or password'}
 
 
 def test_protected_endpoint_returns_401_without_token():

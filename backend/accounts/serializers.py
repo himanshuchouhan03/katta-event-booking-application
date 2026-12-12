@@ -8,15 +8,17 @@ from accounts.services import authenticate_user, register_user
 
 
 class UserSummarySerializer(serializers.ModelSerializer):
-    name = serializers.SerializerMethodField()
-
     class Meta:
         model = get_user_model()
-        fields = ('id', 'name', 'email', 'role')
+        fields = ('id', 'username', 'email', 'role')
         read_only_fields = fields
 
-    def get_name(self, user):
-        return user.first_name or user.username
+
+class LoginUserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = get_user_model()
+        fields = ('id', 'username', 'role')
+        read_only_fields = fields
 
 
 class RegisterSerializer(serializers.Serializer):
@@ -84,7 +86,7 @@ class LoginSerializer(serializers.Serializer):
             password=attrs['password'],
         )
         if user is None:
-            raise AuthenticationFailed('Invalid email or password.')
+            raise AuthenticationFailed('Invalid email or password')
 
         attrs['user'] = user
         return attrs
