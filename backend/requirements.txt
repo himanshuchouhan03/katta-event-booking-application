@@ -1,0 +1,7 @@
+django
+djangorestframework
+djangorestframework-simplejwt
+django-filter
+django-cors-headers
+pytest-django
+pytest-cov
