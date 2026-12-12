@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { getApiErrorMessage } from '../api/normalizers.js'
 import { useBookings } from '../context/BookingContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 
@@ -14,7 +15,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-IN', {
 const currencyFormatter = new Intl.NumberFormat('en-IN')
 
 /** Confirms an event booking with ticket selection and live price calculation. */
-export default function BookingModal({ event, onClose }) {
+export default function BookingModal({ event, onClose, onBooked }) {
   const { addBooking, getAvailableSeats } = useBookings()
   const { showToast } = useToast()
   const [tickets, setTickets] = useState(1)
@@ -29,15 +30,16 @@ export default function BookingModal({ event, onClose }) {
     setTickets((current) => Math.min(current, Math.max(1, availableSeats)))
   }, [availableSeats, event.id])
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     setErrorMessage('')
     setSubmitting(true)
     try {
-      addBooking(event, tickets)
+      await addBooking(event, tickets)
       showToast('Your booking is confirmed.', 'success')
+      onBooked?.()
       onClose()
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Booking could not be completed.'
+      const message = getApiErrorMessage(error, 'Booking could not be completed.')
       setErrorMessage(message)
       showToast(message, 'error')
     } finally {

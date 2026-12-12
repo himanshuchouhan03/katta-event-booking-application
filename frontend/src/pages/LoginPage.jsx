@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { getApiErrorMessage } from '../api/normalizers.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-/** Mock sign-in form with inline validation and password visibility controls. */
+/** Authenticates a user through the backend with inline validation. */
 export default function LoginPage() {
   const { token, login } = useAuth()
   const { showToast } = useToast()
@@ -26,20 +27,19 @@ export default function LoginPage() {
     const normalizedEmail = email.trim()
 
     if (!emailPattern.test(normalizedEmail)) nextErrors.email = 'Enter a valid email address.'
-    if (password.length < 6) nextErrors.password = 'Password must be at least 6 characters.'
+    if (password.length < 8) nextErrors.password = 'Password must be at least 8 characters.'
 
     setErrors(nextErrors)
     setFormError('')
     if (Object.keys(nextErrors).length > 0) return
 
     setSubmitting(true)
-    await new Promise((resolve) => window.setTimeout(resolve, 350))
     try {
-      login({ email: normalizedEmail, name: normalizedEmail.split('@')[0] })
+      await login({ email: normalizedEmail, password })
       showToast('Welcome back to Kata.', 'success')
       navigate(location.state?.from?.pathname || '/', { replace: true })
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Login could not be completed.'
+      const message = getApiErrorMessage(error, 'Login could not be completed.')
       setFormError(message)
       showToast(message, 'error')
     } finally {
@@ -92,7 +92,7 @@ export default function LoginPage() {
                 }}
                 aria-invalid={Boolean(errors.password)}
                 aria-describedby={errors.password ? 'login-password-error' : undefined}
-                placeholder="At least 6 characters"
+                placeholder="At least 8 characters"
                 className={`w-full rounded-xl border bg-bg px-4 py-3 pr-16 text-sm text-text outline-none transition placeholder:text-muted/60 focus:border-primary ${
                   errors.password ? 'border-danger' : 'border-border'
                 }`}
@@ -123,9 +123,6 @@ export default function LoginPage() {
 
         <p className="mt-6 text-center text-sm text-muted">
           New to Kata? <Link to="/register" className="font-semibold text-primary hover:text-primary/80">Create an account</Link>
-        </p>
-        <p className="mt-4 rounded-lg border border-border bg-bg/60 px-3 py-2 text-center text-xs text-muted">
-          Demo admin: <span className="text-text">admin@kata.dev</span> · any password (6+ characters)
         </p>
       </section>
     </main>

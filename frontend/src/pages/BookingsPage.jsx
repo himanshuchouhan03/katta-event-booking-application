@@ -1,5 +1,6 @@
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext.jsx'
+import { getApiErrorMessage } from '../api/normalizers.js'
 import { useBookings } from '../context/BookingContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 
@@ -24,22 +25,43 @@ const currencyFormatter = new Intl.NumberFormat('en-IN')
 
 /** Lists the current user's bookings and supports cancellation before an event starts. */
 export default function BookingsPage() {
-  const { user } = useAuth()
-  const { bookings, cancelBooking } = useBookings()
+  const { loadBookings, cancelBooking } = useBookings()
   const { showToast } = useToast()
-  const userBookings = bookings
-    .filter((booking) => booking.userEmail === user?.email)
-    .sort((first, second) => new Date(second.bookedAt) - new Date(first.bookedAt))
+  const [bookings, setBookings] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [pageError, setPageError] = useState('')
 
-  const handleCancel = (booking) => {
+  const refreshBookings = useCallback(async () => {
+    setLoading(true)
+    setPageError('')
+    try {
+      setBookings(await loadBookings())
+    } catch (error) {
+      const message = getApiErrorMessage(error, 'Bookings could not be loaded.')
+      setPageError(message)
+      showToast(message, 'error')
+    } finally {
+      setLoading(false)
+    }
+  }, [loadBookings, showToast])
+
+  useEffect(() => {
+    refreshBookings()
+  }, [refreshBookings])
+
+  const userBookings = [...bookings].sort(
+    (first, second) => new Date(second.bookedAt) - new Date(first.bookedAt),
+  )
+
+  const handleCancel = async (booking) => {
     if (!window.confirm(`Cancel your booking for ${booking.eventName}?`)) return
 
     try {
-      cancelBooking(booking.id)
+      await cancelBooking(booking.id)
       showToast('Booking cancelled.', 'success')
+      await refreshBookings()
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Booking could not be cancelled.'
-      showToast(message, 'error')
+      showToast(getApiErrorMessage(error, 'Booking could not be cancelled.'), 'error')
     }
   }
 
@@ -49,7 +71,16 @@ export default function BookingsPage() {
       <h1 className="mt-2 text-3xl font-bold tracking-tight text-text sm:text-4xl">My Bookings</h1>
       <p className="mt-3 text-muted">Your event plans, all in one place.</p>
 
-      {userBookings.length === 0 ? (
+      {loading ? (
+        <section className="surface-card mt-8 p-6 text-sm text-muted" role="status">Loading your bookings...</section>
+      ) : pageError ? (
+        <section className="surface-card mt-8 p-6" role="alert">
+          <p className="text-sm text-danger">{pageError}</p>
+          <button type="button" onClick={refreshBookings} className="mt-4 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-text hover:border-primary">
+            Try again
+          </button>
+        </section>
+      ) : userBookings.length === 0 ? (
         <section className="surface-card mt-8 grid min-h-72 place-items-center p-6 text-center sm:p-8">
           <div className="max-w-sm">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-2xl text-primary" aria-hidden="true">◷</span>

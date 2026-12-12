@@ -21,12 +21,14 @@ export default function EventCard({ event, onBook }) {
   return (
     <article className="group overflow-hidden rounded-2xl border border-border bg-surface transition duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-glow">
       <div className="relative aspect-[3/4] overflow-hidden bg-gradient-to-br from-primary/20 via-surface to-accent/10">
-        <img
-          src={event.image}
-          alt={`${event.name} event poster`}
-          loading="lazy"
-          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-        />
+        {event.image && (
+          <img
+            src={event.image}
+            alt={`${event.name} event poster`}
+            loading="lazy"
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/20" />
         <span className="absolute left-3 top-3 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-xs font-semibold text-white backdrop-blur">
           {event.category}

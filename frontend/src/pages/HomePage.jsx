@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { getEvents } from '../api/events.js'
+import { getApiErrorMessage } from '../api/normalizers.js'
 import BookingModal from '../components/BookingModal.jsx'
 import EventCard from '../components/EventCard.jsx'
 import EventCarousel from '../components/EventCarousel.jsx'
 import EventFilters from '../components/EventFilters.jsx'
-import mockEvents from '../data/mockEvents.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 
@@ -24,39 +25,40 @@ export default function HomePage() {
   const navigate = useNavigate()
   const [filters, setFilters] = useState(emptyFilters)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [events, setEvents] = useState([])
   const [selectedEvent, setSelectedEvent] = useState(null)
+  const requestId = useRef(0)
+
+  const loadEvents = useCallback(async (nextFilters) => {
+    const currentRequestId = ++requestId.current
+    setLoading(true)
+    setLoadError('')
+    try {
+      const results = await getEvents(nextFilters)
+      if (currentRequestId === requestId.current) {
+        setEvents(results.filter((event) => new Date(event.startsAt) > new Date()))
+      }
+    } catch (error) {
+      if (currentRequestId === requestId.current) {
+        const message = getApiErrorMessage(error, 'Events could not be loaded.')
+        setLoadError(message)
+        showToast(message, 'error')
+      }
+    } finally {
+      if (currentRequestId === requestId.current) setLoading(false)
+    }
+  }, [showToast])
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setLoading(false), 450)
-    return () => window.clearTimeout(timer)
-  }, [])
-
-  const upcomingEvents = useMemo(
-    () => mockEvents.filter((event) => new Date(event.startsAt) > new Date()),
-    [],
-  )
-
-  const filteredEvents = useMemo(() => {
-    const searchTerm = filters.search.trim().toLowerCase()
-    const startDate = filters.startDate ? new Date(`${filters.startDate}T00:00:00`) : null
-    const endDate = filters.endDate ? new Date(`${filters.endDate}T23:59:59`) : null
-    const minPrice = filters.minPrice === '' ? null : Number(filters.minPrice)
-    const maxPrice = filters.maxPrice === '' ? null : Number(filters.maxPrice)
-
-    return mockEvents.filter((event) => {
-      const eventDate = new Date(event.startsAt)
-      const matchesSearch = !searchTerm
-        || event.name.toLowerCase().includes(searchTerm)
-        || event.venue.toLowerCase().includes(searchTerm)
-      const matchesCategory = filters.category === 'All' || event.category === filters.category
-      const matchesDates = (!startDate || eventDate >= startDate)
-        && (!endDate || eventDate <= endDate)
-      const matchesPrice = (minPrice === null || event.priceMax >= minPrice)
-        && (maxPrice === null || event.priceMin <= maxPrice)
-
-      return matchesSearch && matchesCategory && matchesDates && matchesPrice
-    })
-  }, [filters])
+    if (!token) {
+      setEvents([])
+      setLoading(false)
+      setLoadError('')
+      return
+    }
+    loadEvents(filters)
+  }, [filters, loadEvents, token])
 
   const updateFilter = (key, value) => {
     setFilters((current) => ({ ...current, [key]: value }))
@@ -88,7 +90,7 @@ export default function HomePage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
-        <EventCarousel events={upcomingEvents} onBook={handleBook} />
+        <EventCarousel events={events} onBook={handleBook} />
       </section>
 
       <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8" aria-labelledby="upcoming-events-heading">
@@ -99,7 +101,7 @@ export default function HomePage() {
           </div>
           {!loading && (
             <p className="text-sm text-muted" aria-live="polite">
-              {filteredEvents.length} {filteredEvents.length === 1 ? 'event' : 'events'}
+              {events.length} {events.length === 1 ? 'event' : 'events'}
             </p>
           )}
         </div>
@@ -118,9 +120,21 @@ export default function HomePage() {
               </div>
             ))}
           </div>
-        ) : filteredEvents.length > 0 ? (
+        ) : !token ? (
+          <div className="surface-card grid min-h-64 place-items-center px-6 py-10 text-center">
+            <div className="max-w-sm">
+              <h2 className="text-lg font-bold text-text">Log in to browse events</h2>
+              <p className="mt-2 text-sm leading-6 text-muted">Sign in to see upcoming events and book tickets.</p>
+              <Link to="/login" className="mt-5 inline-flex rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary/90">
+                Log in
+              </Link>
+            </div>
+          </div>
+        ) : loadError ? (
+          <div className="surface-card p-6 text-sm text-danger" role="alert">{loadError}</div>
+        ) : events.length > 0 ? (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {filteredEvents.map((event) => (
+            {events.map((event) => (
               <EventCard key={event.id} event={event} onBook={handleBook} />
             ))}
           </div>
@@ -147,6 +161,7 @@ export default function HomePage() {
           key={selectedEvent.id}
           event={selectedEvent}
           onClose={() => setSelectedEvent(null)}
+          onBooked={() => loadEvents(filters)}
         />
       )}
     </>

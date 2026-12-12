@@ -50,6 +50,12 @@ a {
   background: rgba(26, 26, 35, 0.82);
 }
 
+@layer components {
+  .form-input {
+    @apply mt-2 w-full rounded-lg border border-border bg-bg px-3 py-2.5 text-sm text-text outline-none transition focus:border-primary;
+  }
+}
+
 .subtle-grid {
   background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
   background-size: 40px 40px;

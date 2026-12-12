@@ -26,7 +26,8 @@ export default function EventCarousel({ events, onBook }) {
 
   if (events.length === 0) return null
 
-  const activeEvent = events[activeIndex % events.length]
+  const currentIndex = activeIndex % events.length
+  const activeEvent = events[currentIndex]
   const eventStarted = new Date(activeEvent.startsAt).getTime() <= Date.now()
   const unavailable = eventStarted || activeEvent.seatsLeft < 1
   const goToPrevious = () => setActiveIndex((index) => (index - 1 + events.length) % events.length)
@@ -61,7 +62,9 @@ export default function EventCarousel({ events, onBook }) {
         key={activeEvent.id}
         className="relative flex min-h-[360px] items-end overflow-hidden bg-cover bg-center px-6 py-8 sm:min-h-[420px] sm:px-10 sm:py-10 lg:min-h-[460px] lg:px-14"
         style={{
-          backgroundImage: `linear-gradient(90deg, rgba(15,15,20,.96) 0%, rgba(15,15,20,.82) 42%, rgba(15,15,20,.24) 100%), linear-gradient(0deg, rgba(15,15,20,.65), transparent 55%), url("${activeEvent.image}")`,
+          backgroundImage: activeEvent.image
+            ? `linear-gradient(90deg, rgba(15,15,20,.96) 0%, rgba(15,15,20,.82) 42%, rgba(15,15,20,.24) 100%), linear-gradient(0deg, rgba(15,15,20,.65), transparent 55%), url("${activeEvent.image}")`
+            : 'linear-gradient(90deg, rgba(15,15,20,.96), rgba(15,15,20,.55)), linear-gradient(135deg, #1A1A23, #2A2A36)',
         }}
       >
         <div className="absolute inset-0 -z-10 bg-gradient-to-br from-primary/20 via-surface to-bg" />
@@ -115,9 +118,9 @@ export default function EventCarousel({ events, onBook }) {
               key={event.id}
               type="button"
               aria-label={`Go to event ${index + 1}: ${event.name}`}
-              aria-current={index === activeIndex ? 'true' : undefined}
+              aria-current={index === currentIndex ? 'true' : undefined}
               onClick={() => setActiveIndex(index)}
-              className={`h-2 rounded-full transition-all ${index === activeIndex ? 'w-7 bg-primary' : 'w-2 bg-white/45 hover:bg-white/80'}`}
+              className={`h-2 rounded-full transition-all ${index === currentIndex ? 'w-7 bg-primary' : 'w-2 bg-white/45 hover:bg-white/80'}`}
             />
           ))}
         </div>

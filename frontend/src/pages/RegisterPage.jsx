@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { getApiErrorMessage } from '../api/normalizers.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-/** Mock registration form with field validation and password visibility controls. */
+/** Registers a user through the backend with inline validation. */
 export default function RegisterPage() {
   const { token, register } = useAuth()
   const { showToast } = useToast()
-  const [name, setName] = useState('')
+  const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -23,25 +24,24 @@ export default function RegisterPage() {
   const handleSubmit = async (event) => {
     event.preventDefault()
     const nextErrors = {}
-    const normalizedName = name.trim()
+    const normalizedUsername = username.trim()
     const normalizedEmail = email.trim()
 
-    if (normalizedName.length < 2) nextErrors.name = 'Enter a name with at least 2 characters.'
+    if (normalizedUsername.length < 2) nextErrors.username = 'Enter a username with at least 2 characters.'
     if (!emailPattern.test(normalizedEmail)) nextErrors.email = 'Enter a valid email address.'
-    if (password.length < 6) nextErrors.password = 'Password must be at least 6 characters.'
+    if (password.length < 8) nextErrors.password = 'Password must be at least 8 characters.'
 
     setErrors(nextErrors)
     setFormError('')
     if (Object.keys(nextErrors).length > 0) return
 
     setSubmitting(true)
-    await new Promise((resolve) => window.setTimeout(resolve, 350))
     try {
-      register({ name: normalizedName, email: normalizedEmail })
+      await register({ username: normalizedUsername, email: normalizedEmail, password })
       showToast('Your Kata account is ready.', 'success')
       navigate('/', { replace: true })
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Registration could not be completed.'
+      const message = getApiErrorMessage(error, 'Registration could not be completed.')
       setFormError(message)
       showToast(message, 'error')
     } finally {
@@ -62,22 +62,22 @@ export default function RegisterPage() {
 
         <form className="space-y-4" noValidate onSubmit={handleSubmit}>
           <label className="block text-sm font-medium text-text">
-            Your name
+            Username
             <input
-              autoComplete="name"
-              value={name}
+              autoComplete="username"
+              value={username}
               onChange={(inputEvent) => {
-                setName(inputEvent.target.value)
-                setErrors((current) => ({ ...current, name: '' }))
+                setUsername(inputEvent.target.value)
+                setErrors((current) => ({ ...current, username: '' }))
               }}
-              aria-invalid={Boolean(errors.name)}
-              aria-describedby={errors.name ? 'register-name-error' : undefined}
-              placeholder="Alex Morgan"
+              aria-invalid={Boolean(errors.username)}
+              aria-describedby={errors.username ? 'register-username-error' : undefined}
+              placeholder="alexmorgan"
               className={`mt-2 w-full rounded-xl border bg-bg px-4 py-3 text-sm text-text outline-none transition placeholder:text-muted/60 focus:border-primary ${
-                errors.name ? 'border-danger' : 'border-border'
+                errors.username ? 'border-danger' : 'border-border'
               }`}
             />
-            {errors.name && <span id="register-name-error" role="alert" className="mt-1.5 block text-xs text-danger">{errors.name}</span>}
+            {errors.username && <span id="register-username-error" role="alert" className="mt-1.5 block text-xs text-danger">{errors.username}</span>}
           </label>
 
           <label className="block text-sm font-medium text-text">
@@ -113,7 +113,7 @@ export default function RegisterPage() {
                 }}
                 aria-invalid={Boolean(errors.password)}
                 aria-describedby={errors.password ? 'register-password-error' : undefined}
-                placeholder="At least 6 characters"
+                placeholder="At least 8 characters"
                 className={`w-full rounded-xl border bg-bg px-4 py-3 pr-16 text-sm text-text outline-none transition placeholder:text-muted/60 focus:border-primary ${
                   errors.password ? 'border-danger' : 'border-border'
                 }`}

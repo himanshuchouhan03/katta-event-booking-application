@@ -1,56 +1,76 @@
-import { createContext, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { loginAccount, registerAccount } from '../api/auth.js'
 
 const AuthContext = createContext(null)
 
-/** Provides mock authentication state and persists it between page visits. */
-export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => localStorage.getItem('token'))
-  const [user, setUser] = useState(() => {
-    const savedUser = localStorage.getItem('user')
-    return savedUser ? JSON.parse(savedUser) : null
-  })
-  const [role, setRole] = useState(() => localStorage.getItem('role'))
-
-  const login = ({ name, email }) => {
-    const nextRole = email.trim().toLowerCase() === 'admin@kata.dev' ? 'admin' : 'user'
-    const nextUser = { name: name || email.split('@')[0], email }
-    const nextToken = `mock-token-${Date.now()}`
-
-    localStorage.setItem('token', nextToken)
-    localStorage.setItem('user', JSON.stringify(nextUser))
-    localStorage.setItem('role', nextRole)
-    setToken(nextToken)
-    setUser(nextUser)
-    setRole(nextRole)
-  }
-
-  const register = ({ name, email }) => {
-    const nextUser = { name, email }
-    const nextToken = `mock-token-${Date.now()}`
-
-    localStorage.setItem('token', nextToken)
-    localStorage.setItem('user', JSON.stringify(nextUser))
-    localStorage.setItem('role', 'user')
-    setToken(nextToken)
-    setUser(nextUser)
-    setRole('user')
-  }
-
-  const logout = () => {
+function readStoredSession() {
+  const token = localStorage.getItem('token')
+  if (token?.startsWith('mock-token-')) {
     localStorage.removeItem('token')
+    localStorage.removeItem('refreshToken')
     localStorage.removeItem('user')
     localStorage.removeItem('role')
-    setToken(null)
-    setUser(null)
-    setRole(null)
+    return { token: null, refreshToken: null, user: null, role: null }
   }
 
-  const value = useMemo(() => ({ token, user, role, login, register, logout }), [token, user, role])
+  const storedUser = localStorage.getItem('user')
+  const user = storedUser ? JSON.parse(storedUser) : null
+  return {
+    token,
+    refreshToken: localStorage.getItem('refreshToken'),
+    user,
+    role: user?.role || localStorage.getItem('role'),
+  }
+}
+
+export function AuthProvider({ children }) {
+  const [session, setSession] = useState(readStoredSession)
+
+  const login = useCallback(async ({ email, password }) => {
+    const response = await loginAccount({ email, password })
+    const nextUser = {
+      ...response.user,
+      name: response.user.username,
+      email,
+    }
+    const nextSession = {
+      token: response.access,
+      refreshToken: response.refresh,
+      user: nextUser,
+      role: response.user.role,
+    }
+
+    localStorage.setItem('token', nextSession.token)
+    localStorage.setItem('refreshToken', nextSession.refreshToken)
+    localStorage.setItem('user', JSON.stringify(nextUser))
+    localStorage.setItem('role', nextSession.role)
+    setSession(nextSession)
+    return nextUser
+  }, [])
+
+  const register = useCallback(async ({ name, username, email, password }) => {
+    await registerAccount({ name, username, email, password })
+    return login({ email, password })
+  }, [login])
+
+  const logout = useCallback(() => {
+    localStorage.removeItem('token')
+    localStorage.removeItem('refreshToken')
+    localStorage.removeItem('user')
+    localStorage.removeItem('role')
+    setSession({ token: null, refreshToken: null, user: null, role: null })
+  }, [])
+
+  const value = useMemo(() => ({
+    ...session,
+    login,
+    register,
+    logout,
+  }), [session, login, register, logout])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
-/** Reads the current authentication context. */
 export function useAuth() {
   const context = useContext(AuthContext)
   if (!context) {
