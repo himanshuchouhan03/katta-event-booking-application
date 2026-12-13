@@ -1,11 +1,12 @@
-import base64
+from io import BytesIO
 from datetime import timedelta
 
 import pytest
+from PIL import Image
 from django.apps import apps
 from django.contrib.auth import get_user_model
-from django.db import models
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import models
 from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -156,25 +157,56 @@ def test_admin_can_create_event_with_custom_category_and_uploaded_poster(
     admin_client,
     tmp_path,
 ):
-    png_content = base64.b64decode(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII='
-    )
+    image_buffer = BytesIO()
+    Image.new('RGB', (1, 1), color='red').save(image_buffer, format='PNG')
     payload = event_payload(category='Community Gathering')
     payload.pop('image_url')
     payload['poster'] = SimpleUploadedFile(
         'community-poster.png',
-        png_content,
+        image_buffer.getvalue(),
         content_type='image/png',
     )
 
     with override_settings(MEDIA_ROOT=tmp_path):
         response = admin_client.post('/api/events/', payload, format='multipart')
 
-    assert response.status_code == 201
+    assert response.status_code == 201, response.data
     assert response.data['category'] == 'Community Gathering'
     assert response.data['poster'].endswith(
         '/media/event-posters/community-poster.png'
     )
+
+
+def test_admin_cannot_upload_unsupported_poster_format(admin_client):
+    image_buffer = BytesIO()
+    Image.new('RGB', (1, 1), color='red').save(image_buffer, format='PNG')
+    payload = event_payload()
+    payload['poster'] = SimpleUploadedFile(
+        'poster.gif',
+        image_buffer.getvalue(),
+        content_type='image/png',
+    )
+
+    response = admin_client.post('/api/events/', payload, format='multipart')
+
+    assert response.status_code == 400
+
+
+def test_admin_cannot_upload_poster_over_5mb(admin_client):
+    image_buffer = BytesIO()
+    Image.new('RGB', (1, 1), color='red').save(image_buffer, format='PNG')
+    image_content = image_buffer.getvalue()
+    oversized_content = image_content + b'\0' * (5 * 1024 * 1024 + 1)
+    payload = event_payload()
+    payload['poster'] = SimpleUploadedFile(
+        'large-poster.png',
+        oversized_content,
+        content_type='image/png',
+    )
+
+    response = admin_client.post('/api/events/', payload, format='multipart')
+
+    assert response.status_code == 400
 
 
 def test_event_search_accepts_a_custom_category(admin_client):
