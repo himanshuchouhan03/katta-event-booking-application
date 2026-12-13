@@ -1,11 +1,16 @@
+import base64
 from datetime import timedelta
 
 import pytest
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.db import models
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
+
+from events.models import Event
 
 pytestmark = pytest.mark.django_db
 
@@ -76,8 +81,6 @@ def test_event_model_has_required_field_types_and_unique_code():
 @pytest.mark.parametrize(
     ('method', 'path', 'data'),
     [
-        ('get', '/api/events/', None),
-        ('get', '/api/events/search/', None),
         ('post', '/api/events/', {}),
         ('get', '/api/events/1/', None),
         ('put', '/api/events/1/', {}),
@@ -90,6 +93,24 @@ def test_all_event_endpoints_require_authentication(method, path, data):
 
     assert response.status_code == 401
     assert 'error' in response.data
+
+
+def test_anonymous_user_can_list_upcoming_events(admin_client):
+    event = create_event(admin_client)
+
+    response = APIClient().get('/api/events/')
+
+    assert response.status_code == 200
+    assert [item['id'] for item in response.data] == [event['id']]
+
+
+def test_anonymous_user_can_search_events(admin_client):
+    event = create_event(admin_client)
+
+    response = APIClient().get('/api/events/search/', {'name': 'Jazz'})
+
+    assert response.status_code == 200
+    assert [item['id'] for item in response.data] == [event['id']]
 
 
 def test_admin_can_create_event_with_optional_image_url(admin_client):
@@ -120,15 +141,57 @@ def test_event_accepts_each_supported_category(admin_client, category):
     assert response.data['category'] == category
 
 
-def test_event_rejects_unknown_category(admin_client):
+def test_event_accepts_custom_category(admin_client):
     response = admin_client.post(
         '/api/events/',
         event_payload(category='festival'),
         format='json',
     )
 
-    assert response.status_code == 400
-    assert 'error' in response.data
+    assert response.status_code == 201
+    assert response.data['category'] == 'festival'
+
+
+def test_admin_can_create_event_with_custom_category_and_uploaded_poster(
+    admin_client,
+    tmp_path,
+):
+    png_content = base64.b64decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII='
+    )
+    payload = event_payload(category='Community Gathering')
+    payload.pop('image_url')
+    payload['poster'] = SimpleUploadedFile(
+        'community-poster.png',
+        png_content,
+        content_type='image/png',
+    )
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        response = admin_client.post('/api/events/', payload, format='multipart')
+
+    assert response.status_code == 201
+    assert response.data['category'] == 'Community Gathering'
+    assert response.data['poster'].endswith(
+        '/media/event-posters/community-poster.png'
+    )
+
+
+def test_event_search_accepts_a_custom_category(admin_client):
+    event = Event.objects.create(
+        code='EVT-CUSTOM',
+        name='Comedy Evening',
+        venue='Local Theatre',
+        category='comedy',
+        start_datetime=timezone.now() + timedelta(days=5),
+        ticket_price='25.00',
+        seats_available=20,
+    )
+
+    response = APIClient().get('/api/events/search/', {'category': 'comedy'})
+
+    assert response.status_code == 200
+    assert [item['id'] for item in response.data] == [event.id]
 
 
 def test_event_code_must_be_unique_on_create(admin_client):

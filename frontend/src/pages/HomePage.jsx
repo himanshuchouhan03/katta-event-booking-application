@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { getEvents } from '../api/events.js'
 import { getApiErrorMessage } from '../api/normalizers.js'
 import BookingModal from '../components/BookingModal.jsx'
@@ -51,14 +51,8 @@ export default function HomePage() {
   }, [showToast])
 
   useEffect(() => {
-    if (!token) {
-      setEvents([])
-      setLoading(false)
-      setLoadError('')
-      return
-    }
     loadEvents(filters)
-  }, [filters, loadEvents, token])
+  }, [filters, loadEvents])
 
   const updateFilter = (key, value) => {
     setFilters((current) => ({ ...current, [key]: value }))
@@ -119,16 +113,6 @@ export default function HomePage() {
                 </div>
               </div>
             ))}
-          </div>
-        ) : !token ? (
-          <div className="surface-card grid min-h-64 place-items-center px-6 py-10 text-center">
-            <div className="max-w-sm">
-              <h2 className="text-lg font-bold text-text">Log in to browse events</h2>
-              <p className="mt-2 text-sm leading-6 text-muted">Sign in to see upcoming events and book tickets.</p>
-              <Link to="/login" className="mt-5 inline-flex rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary/90">
-                Log in
-              </Link>
-            </div>
           </div>
         ) : loadError ? (
           <div className="surface-card p-6 text-sm text-danger" role="alert">{loadError}</div>

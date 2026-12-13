@@ -47,12 +47,16 @@ export async function getEvent(eventId) {
 }
 
 export async function createEvent(eventData) {
-  const response = await api.post('/events/', eventData)
+  const response = await api.post('/events/', eventData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
   return normalizeEvent(response.data)
 }
 
 export async function updateEvent(eventId, eventData) {
-  const response = await api.put(`/events/${eventId}/`, eventData)
+  const response = await api.put(`/events/${eventId}/`, eventData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
   return normalizeEvent(response.data)
 }
 

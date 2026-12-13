@@ -3,8 +3,26 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from bookings.serializers import BookingSerializer, CreateBookingSerializer
-from bookings.services import book_event, cancel_booking, get_user_bookings
+from accounts.permissions import IsAdminRole
+from bookings.serializers import (
+    AdminBookingSerializer,
+    BookingSerializer,
+    CreateBookingSerializer,
+)
+from bookings.services import (
+    book_event,
+    cancel_booking,
+    get_all_bookings,
+    get_user_bookings,
+)
+
+
+class AdminBookingListView(APIView):
+    permission_classes = [IsAdminRole]
+
+    def get(self, request):
+        bookings = get_all_bookings()
+        return Response(AdminBookingSerializer(bookings, many=True).data)
 
 
 class BookEventView(APIView):

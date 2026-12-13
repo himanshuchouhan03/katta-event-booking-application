@@ -1,12 +1,18 @@
 from decimal import Decimal
+from pathlib import Path
 
 from rest_framework import serializers
 
 from events.models import Event
 from events.services import create_event, update_event
 
+MAX_POSTER_SIZE = 5 * 1024 * 1024
+ALLOWED_POSTER_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp'}
+
 
 class EventSerializer(serializers.ModelSerializer):
+    poster = serializers.ImageField(required=False, allow_null=True)
+
     class Meta:
         model = Event
         fields = (
@@ -19,8 +25,24 @@ class EventSerializer(serializers.ModelSerializer):
             'ticket_price',
             'seats_available',
             'image_url',
+            'poster',
         )
         read_only_fields = ('id',)
+
+    def validate_category(self, value):
+        category = value.strip()
+        if not category:
+            raise serializers.ValidationError('A category is required.')
+        return category
+
+    def validate_poster(self, value):
+        if value.size > MAX_POSTER_SIZE:
+            raise serializers.ValidationError('Poster images must be 5 MB or smaller.')
+        if Path(value.name).suffix.lower() not in ALLOWED_POSTER_EXTENSIONS:
+            raise serializers.ValidationError(
+                'Poster images must be PNG, JPG, or WebP.'
+            )
+        return value
 
     def create(self, validated_data):
         return create_event(validated_data)
@@ -32,10 +54,7 @@ class EventSerializer(serializers.ModelSerializer):
 class EventSearchSerializer(serializers.Serializer):
     name = serializers.CharField(required=False)
     venue = serializers.CharField(required=False)
-    category = serializers.ChoiceField(
-        choices=Event.Category.choices,
-        required=False,
-    )
+    category = serializers.CharField(max_length=50, required=False)
     date_from = serializers.DateField(required=False)
     date_to = serializers.DateField(required=False)
     min_price = serializers.DecimalField(

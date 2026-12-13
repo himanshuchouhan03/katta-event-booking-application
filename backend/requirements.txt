@@ -1,7 +1,9 @@
 django
+python-dotenv
 djangorestframework
 djangorestframework-simplejwt
 django-filter
 django-cors-headers
+Pillow
 pytest-django
 pytest-cov

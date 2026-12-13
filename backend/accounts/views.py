@@ -2,13 +2,15 @@ from rest_framework import generics, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from accounts.permissions import IsAdminRole
 from accounts.serializers import (
+    AdminUserSerializer,
     LoginSerializer,
     LoginUserSerializer,
     RegisterSerializer,
     UserSummarySerializer,
 )
-from accounts.services import create_auth_tokens
+from accounts.services import create_auth_tokens, get_admin_user_list
 
 
 class RegisterView(generics.GenericAPIView):
@@ -37,3 +39,11 @@ class LoginView(generics.GenericAPIView):
             **create_auth_tokens(user),
             'user': LoginUserSerializer(user).data,
         })
+
+
+class AdminUserListView(generics.ListAPIView):
+    permission_classes = [IsAdminRole]
+    serializer_class = AdminUserSerializer
+
+    def get_queryset(self):
+        return get_admin_user_list()

@@ -21,6 +21,24 @@ class LoginUserSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class AdminUserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = get_user_model()
+        fields = (
+            'id',
+            'username',
+            'email',
+            'first_name',
+            'last_name',
+            'role',
+            'is_active',
+            'is_staff',
+            'date_joined',
+            'last_login',
+        )
+        read_only_fields = fields
+
+
 class RegisterSerializer(serializers.Serializer):
     name = serializers.CharField(required=False, max_length=150)
     username = serializers.CharField(required=False, max_length=150)

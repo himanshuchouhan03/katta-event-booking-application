@@ -17,7 +17,7 @@ export function normalizeEvent(event) {
     priceMax: price,
     ticketPrice: price,
     seatsLeft: event.seats_available,
-    image: event.image_url || '',
+    image: event.poster || event.image_url || '',
   }
 }
 

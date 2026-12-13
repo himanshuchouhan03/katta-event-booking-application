@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   addEventSeats,
   createEvent,
@@ -47,7 +47,9 @@ export default function AdminPage() {
   const [form, setForm] = useState(emptyEvent)
   const [editingId, setEditingId] = useState(null)
   const [seatAmounts, setSeatAmounts] = useState({})
+  const [posterFile, setPosterFile] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const posterInputRef = useRef(null)
 
   const refreshEvents = useCallback(async () => {
     setLoading(true)
@@ -71,6 +73,8 @@ export default function AdminPage() {
     setForm(emptyEvent)
     setEditingId(null)
     setFormError('')
+    setPosterFile(null)
+    if (posterInputRef.current) posterInputRef.current.value = ''
   }
 
   const handleSubmit = async (event) => {
@@ -78,13 +82,18 @@ export default function AdminPage() {
     setFormError('')
     setSubmitting(true)
 
-    const payload = {
+    const eventFields = {
       ...form,
       start_datetime: new Date(form.start_datetime).toISOString(),
       ticket_price: Number(form.ticket_price).toFixed(2),
       seats_available: Number(form.seats_available),
       image_url: form.image_url.trim(),
     }
+    const payload = new FormData()
+    Object.entries(eventFields).forEach(([key, value]) => {
+      payload.append(key, String(value))
+    })
+    if (posterFile) payload.append('poster', posterFile)
 
     try {
       if (editingId === null) {
@@ -114,10 +123,12 @@ export default function AdminPage() {
       start_datetime: toLocalDateTimeValue(event.startsAt),
       ticket_price: event.ticketPrice,
       seats_available: event.seatsLeft,
-      image_url: event.image,
+      image_url: event.image_url || '',
     })
     setEditingId(event.id)
     setFormError('')
+    setPosterFile(null)
+    if (posterInputRef.current) posterInputRef.current.value = ''
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -187,12 +198,21 @@ export default function AdminPage() {
           </label>
           <label className="text-sm font-medium text-muted">
             Category
-            <select value={form.category} onChange={(event) => updateForm('category', event.target.value)} className="form-input">
-              <option value="concert">Concert</option>
-              <option value="conference">Conference</option>
-              <option value="sports">Sports</option>
-              <option value="theatre">Theatre</option>
-            </select>
+            <input
+              required
+              list="event-category-options"
+              maxLength={50}
+              value={form.category}
+              onChange={(event) => updateForm('category', event.target.value)}
+              className="form-input"
+              placeholder="Choose or type a category"
+            />
+            <datalist id="event-category-options">
+              <option value="concert" />
+              <option value="conference" />
+              <option value="sports" />
+              <option value="theatre" />
+            </datalist>
           </label>
           <label className="text-sm font-medium text-muted">
             Start date and time
@@ -209,6 +229,17 @@ export default function AdminPage() {
           <label className="text-sm font-medium text-muted sm:col-span-2">
             Poster image URL (optional)
             <input type="url" value={form.image_url} onChange={(event) => updateForm('image_url', event.target.value)} className="form-input" />
+          </label>
+          <label className="text-sm font-medium text-muted sm:col-span-2">
+            Upload poster (PNG, JPG, or WebP, max 5 MB)
+            <input
+              ref={posterInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(event) => setPosterFile(event.target.files?.[0] || null)}
+              className="form-input file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+            />
+            {posterFile && <span className="mt-1 block text-xs text-muted">{posterFile.name}</span>}
           </label>
 
           {formError && <p className="text-sm text-danger sm:col-span-2 lg:col-span-3" role="alert">{formError}</p>}

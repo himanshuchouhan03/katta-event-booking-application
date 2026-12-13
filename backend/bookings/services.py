@@ -48,6 +48,13 @@ def get_user_bookings(user):
     )
 
 
+def get_all_bookings():
+    return Booking.objects.select_related('user', 'event').order_by(
+        '-booked_at',
+        '-pk',
+    )
+
+
 @transaction.atomic
 def cancel_booking(*, user, booking_id):
     try:

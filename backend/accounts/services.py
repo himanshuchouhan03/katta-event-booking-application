@@ -32,3 +32,8 @@ def create_auth_tokens(user):
         'refresh': str(refresh),
         'access': str(refresh.access_token),
     }
+
+
+def get_admin_user_list():
+    user_model = get_user_model()
+    return user_model.objects.all().order_by('-date_joined', '-pk')

@@ -12,7 +12,7 @@ class Event(models.Model):
     code = models.CharField(max_length=50, unique=True)
     name = models.CharField(max_length=200)
     venue = models.CharField(max_length=200)
-    category = models.CharField(max_length=20, choices=Category.choices)
+    category = models.CharField(max_length=50)
     start_datetime = models.DateTimeField()
     ticket_price = models.DecimalField(
         max_digits=10,
@@ -21,6 +21,11 @@ class Event(models.Model):
     )
     seats_available = models.PositiveIntegerField()
     image_url = models.URLField(blank=True, null=True)
+    poster = models.ImageField(
+        upload_to='event-posters/',
+        blank=True,
+        null=True,
+    )
 
     def __str__(self):
         return f'{self.name} at {self.venue}'
